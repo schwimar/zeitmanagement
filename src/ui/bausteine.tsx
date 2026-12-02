@@ -194,6 +194,19 @@ export function csvHerunterladen(dateiname: string, kopf: string[], zeilen: (str
     return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const text = '﻿' + [kopf, ...zeilen].map((z) => z.map(esc).join(';')).join('\r\n');
+  // Als claude.ai-Artifact darf die Seite Dateien nur über die Download-Schnittstelle anbieten.
+  const claude = (window as unknown as { claude?: { use?: (n: string) => Promise<{ save: (r: { filename: string; data: string }) => Promise<unknown> } | null> } }).claude;
+  if (claude?.use) {
+    void claude
+      .use('downloads')
+      .then((dl) => (dl ? dl.save({ filename: dateiname, data: text }) : blobDownload(dateiname, text)))
+      .catch(() => undefined); // abgelehnt oder nicht verfügbar: nichts weiter tun
+    return;
+  }
+  blobDownload(dateiname, text);
+}
+
+function blobDownload(dateiname: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
